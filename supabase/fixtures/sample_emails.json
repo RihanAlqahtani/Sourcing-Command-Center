@@ -1,0 +1,185 @@
+[
+  {
+    "externalThreadId": "t-001",
+    "externalMessageId": "m-001-1",
+    "subject": "RFQ - 500 units industrial valves, Q2 delivery",
+    "sender": "sourcing@3lines.com.sa",
+    "senderName": "Lina (3lines)",
+    "recipients": ["sales@valvetech.com"],
+    "body": "Hi team,\n\nWe are sourcing 500 units of industrial valves (spec attached) for a Q2 delivery window. Please share your best quotation, MOQ flexibility, and delivery timeline.\n\nLooking forward to your response.\n\nBest,\nLina",
+    "sentAt": "2026-04-14T09:10:00Z"
+  },
+  {
+    "externalThreadId": "t-001",
+    "externalMessageId": "m-001-2",
+    "subject": "Re: RFQ - 500 units industrial valves, Q2 delivery",
+    "sender": "ahmed@valvetech.com",
+    "senderName": "Ahmed Farouk",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "Hello Lina,\n\nPlease find our quotation below. Unit price USD 42.50 for 500 units, MOQ 250, delivery in 6 weeks ex-works. Proforma invoice attached.\n\nLet us know if you'd like to proceed.\n\nRegards,\nAhmed",
+    "sentAt": "2026-04-15T14:45:00Z"
+  },
+
+  {
+    "externalThreadId": "t-002",
+    "externalMessageId": "m-002-1",
+    "subject": "Urgent: shipment stuck at customs - container MSKU7841023",
+    "sender": "logistics@globalfreight.io",
+    "senderName": "GlobalFreight Logistics",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "Hi,\n\nYour container MSKU7841023 is being held at Jeddah customs pending a revised commercial invoice. Please send the updated doc by EOD tomorrow to avoid demurrage charges. ETA to warehouse currently at risk.\n\nThanks,\nGF Logistics",
+    "sentAt": "2026-04-19T08:20:00Z"
+  },
+
+  {
+    "externalThreadId": "t-003",
+    "externalMessageId": "m-003-1",
+    "subject": "Supplier search - PPE gloves, nitrile, 100K monthly",
+    "sender": "sourcing@3lines.com.sa",
+    "senderName": "Lina (3lines)",
+    "recipients": ["omar@3lines.com.sa"],
+    "body": "Omar,\n\nProcurement requested a new supplier for nitrile PPE gloves, 100K units/month. I'll start a supplier search this week — RFQs going out Thursday. Please review the spec sheet I'll attach tomorrow.\n\nLina",
+    "sentAt": "2026-04-17T11:00:00Z"
+  },
+
+  {
+    "externalThreadId": "t-004",
+    "externalMessageId": "m-004-1",
+    "subject": "Invoice INV-2026-0241 due April 30",
+    "sender": "billing@packmasters.com",
+    "senderName": "PackMasters Billing",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "Dear Customer,\n\nInvoice INV-2026-0241 for SAR 38,400 (PO-7821) is due on April 30, 2026. Payment terms: Net 30. VAT included.\n\nKindly arrange payment before the due date.\n\nBest regards,\nPackMasters Finance",
+    "sentAt": "2026-04-16T10:00:00Z"
+  },
+
+  {
+    "externalThreadId": "t-005",
+    "externalMessageId": "m-005-1",
+    "subject": "Proforma invoice - steel brackets PO-7845",
+    "sender": "sales@steelworks.sa",
+    "senderName": "SteelWorks SA",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "Hello Lina,\n\nAttached is the proforma for PO-7845 (steel brackets, 2,000 units). Please confirm bank details and we'll start production. Lead time 4 weeks.\n\nRegards,\nMohammed",
+    "sentAt": "2026-04-11T13:30:00Z"
+  },
+  {
+    "externalThreadId": "t-005",
+    "externalMessageId": "m-005-2",
+    "subject": "Re: Proforma invoice - steel brackets PO-7845",
+    "sender": "sourcing@3lines.com.sa",
+    "senderName": "Lina (3lines)",
+    "recipients": ["sales@steelworks.sa"],
+    "body": "Hi Mohammed,\n\nConfirmed on the proforma. Please proceed with production. I will share payment confirmation from finance shortly.\n\nThanks,\nLina",
+    "sentAt": "2026-04-12T08:15:00Z"
+  },
+
+  {
+    "externalThreadId": "t-006",
+    "externalMessageId": "m-006-1",
+    "subject": "Follow-up: quote for office furniture order",
+    "sender": "sourcing@3lines.com.sa",
+    "senderName": "Lina (3lines)",
+    "recipients": ["info@deltafurniture.com"],
+    "body": "Hi Delta team,\n\nFollowing up on my RFQ from April 10 for 40 office desks. Could you please confirm pricing and availability? Awaiting your response to move forward.\n\nThanks,\nLina",
+    "sentAt": "2026-04-18T09:00:00Z"
+  },
+
+  {
+    "externalThreadId": "t-007",
+    "externalMessageId": "m-007-1",
+    "subject": "Shipment dispatched - tracking MSKU9921005",
+    "sender": "shipping@astracargo.com",
+    "senderName": "Astra Cargo",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "Hi,\n\nYour order under PO-7801 has been dispatched. Tracking number: MSKU9921005. ETA: April 28, 2026. Customs clearance should be smooth.\n\nBest,\nAstra Cargo",
+    "sentAt": "2026-04-17T16:00:00Z"
+  },
+
+  {
+    "externalThreadId": "t-008",
+    "externalMessageId": "m-008-1",
+    "subject": "Newsletter: Top procurement trends for 2026",
+    "sender": "news@procurementweekly.com",
+    "senderName": "Procurement Weekly",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "Read our latest newsletter on top procurement trends. Unsubscribe at any time. Click here for the latest webinar invitation.",
+    "sentAt": "2026-04-15T06:00:00Z"
+  },
+
+  {
+    "externalThreadId": "t-009",
+    "externalMessageId": "m-009-1",
+    "subject": "Team lunch this Friday",
+    "sender": "hr@3lines.com.sa",
+    "senderName": "HR 3lines",
+    "recipients": ["sourcing@3lines.com.sa", "omar@3lines.com.sa", "lina@3lines.com.sa"],
+    "body": "Hi everyone,\n\nReminder that we have a team lunch this Friday at noon. See you there!\n\nHR",
+    "sentAt": "2026-04-16T09:00:00Z"
+  },
+
+  {
+    "externalThreadId": "t-010",
+    "externalMessageId": "m-010-1",
+    "subject": "Urgent: price revision on chemicals contract",
+    "sender": "contracts@chempro.com",
+    "senderName": "ChemPro Contracts",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "Dear Lina,\n\nDue to raw material volatility we need to revise pricing on our existing contract, effective May 1. Attached is the proposed amendment. Please review by end of this week as the deadline is tight.\n\nRegards,\nChemPro",
+    "sentAt": "2026-04-19T12:30:00Z"
+  },
+
+  {
+    "externalThreadId": "t-011",
+    "externalMessageId": "m-011-1",
+    "subject": "Quotation request - packaging materials Q3",
+    "sender": "sourcing@3lines.com.sa",
+    "senderName": "Lina (3lines)",
+    "recipients": ["sales@packright.ae"],
+    "body": "Hi PackRight,\n\nPlease share a quotation for Q3 packaging materials. Volumes in the attached spec. MOQs and lead time appreciated.\n\nThanks,\nLina",
+    "sentAt": "2026-04-09T10:00:00Z"
+  },
+  {
+    "externalThreadId": "t-011",
+    "externalMessageId": "m-011-2",
+    "subject": "Re: Quotation request - packaging materials Q3",
+    "sender": "mona@packright.ae",
+    "senderName": "Mona PackRight",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "Hello Lina,\n\nPer your request, please find our Q3 price list and MOQ breakdown. Lead time 3 weeks from PO. Please let us know if you'd like samples.\n\nBest,\nMona",
+    "sentAt": "2026-04-10T14:20:00Z"
+  },
+
+  {
+    "externalThreadId": "t-012",
+    "externalMessageId": "m-012-1",
+    "subject": "LinkedIn: You have 3 new connection requests",
+    "sender": "invitations@linkedin.com",
+    "senderName": "LinkedIn",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "You have 3 new connection requests pending on LinkedIn. Click here to view them.",
+    "sentAt": "2026-04-18T05:00:00Z"
+  },
+
+  {
+    "externalThreadId": "t-013",
+    "externalMessageId": "m-013-1",
+    "subject": "Conference invitation: SourcingCon 2026",
+    "sender": "events@sourcingcon.com",
+    "senderName": "SourcingCon",
+    "recipients": ["sourcing@3lines.com.sa"],
+    "body": "You're invited to SourcingCon 2026! Register now for the premier sourcing conference. Early bird ends soon.",
+    "sentAt": "2026-04-14T09:00:00Z"
+  },
+
+  {
+    "externalThreadId": "t-014",
+    "externalMessageId": "m-014-1",
+    "subject": "Delivery confirmation PO-7780",
+    "sender": "sourcing@3lines.com.sa",
+    "senderName": "Lina (3lines)",
+    "recipients": ["warehouse@3lines.com.sa"],
+    "body": "Warehouse team,\n\nPlease confirm receipt of PO-7780 delivered yesterday. Waiting for internal confirmation before closing the thread with the supplier.\n\nLina",
+    "sentAt": "2026-04-18T15:00:00Z"
+  }
+]

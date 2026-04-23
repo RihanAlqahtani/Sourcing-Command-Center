@@ -1,0 +1,34 @@
+# --- Build / dev caches ---
+node_modules
+.next
+out
+dist
+
+# --- Secrets / local config ---
+# .env contains real Azure / Supabase / LLM credentials — never commit it.
+.env
+.env.local
+.env.*.local
+
+# --- Local databases (legacy Prisma / SQLite, no longer used but never commit) ---
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-journal
+
+# --- Logs ---
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+*.swp
+*.swo
+
+# --- AI tooling session artifacts ---
+.claude

@@ -1,0 +1,145 @@
+/* 3Lines Design System — tokens + base layer */
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Brand + neutrals */
+  --primary: oklch(0.549 0.113 243.962);
+  --primary-foreground: oklch(1 0 0);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+
+  /* Module accents (used at /10 opacity behind icons) */
+  --blue-500: oklch(0.623 0.188 259.81);
+  --emerald-500: oklch(0.696 0.17 162.48);
+  --purple-500: oklch(0.627 0.265 303.9);
+  --orange-500: oklch(0.705 0.213 47.604);
+  --red-500: oklch(0.637 0.237 25.331);
+  --teal-500: oklch(0.704 0.14 182.503);
+  --amber-500: oklch(0.769 0.188 70.08);
+
+  /* Type */
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-arabic: "IBM Plex Sans Arabic", var(--font-sans);
+
+  /* Radius */
+  --radius: 0.625rem;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05), 0 1px 3px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.04);
+}
+
+html[dir="rtl"] {
+  --font-sans: var(--font-arabic);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+}
+
+body {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+h1, .h1 { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; }
+h2, .h2 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+h3, .h3 { font-size: 20px; line-height: 28px; font-weight: 600; }
+h4, .h4 { font-size: 18px; line-height: 28px; font-weight: 600; }
+
+code, pre, .mono { font-family: var(--font-mono); font-size: 0.85em; }
+
+/* Focus ring for anything interactive */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px oklch(0.549 0.113 243.962 / 0.3);
+  border-color: var(--primary);
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border bg-white text-[var(--card-foreground)];
+    border-color: var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-sm   { @apply h-8 px-3 text-xs; }
+  .btn-md   { @apply h-9 px-4 text-sm; }
+  .btn-lg   { @apply h-10 px-6 text-sm; }
+  .btn-icon { @apply h-9 w-9; }
+
+  .btn-primary     { @apply btn btn-md text-white; background: var(--primary); box-shadow: var(--shadow-xs); }
+  .btn-primary:hover { background: oklch(0.549 0.113 243.962 / 0.9); }
+
+  .btn-outline     { @apply btn btn-md border bg-white; border-color: var(--border); box-shadow: var(--shadow-xs); color: var(--foreground); }
+  .btn-outline:hover { background: var(--accent); color: var(--accent-foreground); }
+
+  .btn-ghost       { @apply btn btn-md; color: var(--foreground); }
+  .btn-ghost:hover { background: var(--accent); color: var(--accent-foreground); }
+
+  .btn-destructive { @apply btn btn-md text-white; background: var(--destructive); box-shadow: var(--shadow-xs); }
+  .btn-destructive:hover { background: oklch(0.577 0.245 27.325 / 0.9); }
+
+  .input {
+    @apply h-9 w-full rounded-md border bg-transparent px-3 text-sm outline-none transition-[box-shadow,border-color];
+    border-color: var(--input);
+    box-shadow: var(--shadow-xs);
+  }
+  .input::placeholder { color: var(--muted-foreground); }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-5;
+  }
+  .chip-default     { background: var(--primary); color: #fff; }
+  .chip-secondary   { background: var(--secondary); color: var(--secondary-foreground); }
+  .chip-outline     { background: transparent; color: var(--foreground); border: 1px solid var(--border); }
+  .chip-success     { background: oklch(0.696 0.17 162.48 / 0.15); color: oklch(0.5 0.17 162.48); border: 1px solid oklch(0.696 0.17 162.48 / 0.25); }
+  .chip-warning     { background: oklch(0.769 0.188 70.08 / 0.2);  color: oklch(0.55 0.188 70.08); border: 1px solid oklch(0.769 0.188 70.08 / 0.3); }
+  .chip-danger      { background: oklch(0.637 0.237 25.331 / 0.15); color: oklch(0.55 0.237 25.331); border: 1px solid oklch(0.637 0.237 25.331 / 0.25); }
+  .chip-info        { background: oklch(0.623 0.188 259.81 / 0.12); color: oklch(0.45 0.188 259.81); border: 1px solid oklch(0.623 0.188 259.81 / 0.25); }
+
+  .hairline { border-color: var(--border); }
+}
+
+/* Small utility: tabular numerals on data-heavy UI */
+.tabular-nums { font-variant-numeric: tabular-nums; }
