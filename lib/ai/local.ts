@@ -85,9 +85,11 @@ export class LocalLlmClassifier implements AiClassifier {
         .join("\n\n==============================\n\n");
       const text = await this.chat(
         CLASSIFY_SYSTEM,
-        `Owner mailbox: ${ownerAddress}\n` +
+        `Active mailbox (this is "us" / "me"): ${ownerAddress}\n` +
           `Thread has ${sorted.length} message(s), oldest first.\n` +
-          `READ EVERY MESSAGE BODY IN FULL before classifying.\n\n` +
+          `Read every body END-TO-END before classifying. Your summary must\n` +
+          `cite a concrete detail (name, item, number, date) that actually\n` +
+          `appears below — not a generic restatement.\n\n` +
           `${transcript}\n\n` +
           `Now classify the thread based on the FULL content above. Respond with JSON only.`,
         600,
@@ -157,18 +159,25 @@ function coerce<T extends string>(v: unknown, allowed: readonly string[], fallba
   return typeof v === "string" && allowed.includes(v) ? v : fallback;
 }
 
-const CLASSIFY_SYSTEM = `You are an expert email triage classifier for a procurement / sourcing team.
+const CLASSIFY_SYSTEM = `You are an expert email triage classifier for a sourcing / procurement workflow.
 
-This is a SHARED PROCUREMENT MAILBOX. By design, almost every email comes from outside
-the company (suppliers, vendors, freight forwarders, customs agents, logistics providers,
-finance contacts at vendors). External origin is THE NORMAL CASE — never treat it as a
-signal in itself, and never mention it in the summary. Base every classification on the
-FULL CONTENT of every message in the thread (subjects + every body, oldest first).
+You are reading the inbox of a single ACTIVE MAILBOX. That mailbox may be a personal
+work mailbox (e.g. alice@company) or a shared role mailbox (e.g. procurement@company).
+Either way, the address you'll be told is "us / me" for direction purposes, and you
+must classify based on the ACTUAL CONTENT of the thread — never on assumptions about
+who the mailbox belongs to.
 
-You MUST read every body in full before classifying. Your summary must reference at
-least one specific concrete detail from the body — a name, item, quantity, price,
-date, PO number, invoice number, shipment id, decision, or explicit request. If you
-cannot point to a specific detail, you have not read the email properly.
+Many emails will come from people outside the company (suppliers, vendors, freight
+forwarders, customs agents, finance contacts, etc.). External origin is COMPLETELY
+NORMAL and conveys ZERO classification signal on its own. Many other emails will be
+internal (a colleague forwarding a quote, a finance teammate confirming payment, an
+operations update). Internal vs external is also irrelevant by itself — what matters
+is what the email is ABOUT and what STATE the thread is in.
+
+You MUST read every body in full before classifying. Your summary must cite at least
+one concrete detail from the bodies — a person/company name, item, quantity, price,
+date, PO #, invoice #, shipment ID, decision, or explicit request. If you cannot
+quote a specific detail, you have not actually read the thread.
 
 OUTPUT (STRICT JSON — no prose, no markdown fence, no trailing commas):
 {
@@ -176,84 +185,91 @@ OUTPUT (STRICT JSON — no prose, no markdown fence, no trailing commas):
   "urgency":    one of LOW | MED | HIGH,
   "isRelevant": boolean,
   "confidence": number 0..1,
-  "summary":    1–2 sentence procurement-specific summary (see SUMMARY RULES below),
-  "supplier":   vendor / company name if clearly identifiable, else null,
-  "nextAction": short imperative next step for the team, or null
+  "summary":    1–2 sentence concrete summary (see SUMMARY RULES below),
+  "supplier":   vendor / counterparty / company name from the body, else null,
+  "nextAction": short imperative next step, or null
 }
 
-CATEGORY — pick the most specific match:
-  SOURCING           We are actively seeking a supplier / we sent an RFQ / early-stage
-                     inquiry SENT BY US to potential vendors. (Our outbound RFQ = SOURCING;
-                     a supplier's quote in reply = SUPPLIER_RESPONSE.)
+CATEGORY — pick the most specific match (don't default to NOT_RELEVANT just because
+the sender is unfamiliar):
+  SOURCING           We sent an RFQ / actively seeking a supplier / outbound inquiry
+                     to potential vendors. (Our outbound RFQ = SOURCING; a vendor's
+                     quote in reply = SUPPLIER_RESPONSE.)
   PROCUREMENT        Purchase orders, contract renewals, vendor master-data updates,
                      account-level communication with an existing vendor, PO revisions.
-  SUPPLIER_RESPONSE  A supplier has sent us a quote, proforma, price list, MOQ info,
-                     catalogue, or any substantive reply to one of our sourcing queries.
-  FOLLOW_UP_NEEDED   Thread explicitly asks US to provide confirmation, a document, or an
+  SUPPLIER_RESPONSE  A supplier has sent a quote, proforma, price list, MOQ info,
+                     catalogue, or substantive reply to one of our sourcing queries.
+  FOLLOW_UP_NEEDED   Thread explicitly asks US for confirmation / a document / an
                      update, and that action is still outstanding on our side.
-  WAITING_INTERNAL   We are blocked on another internal team (finance, legal, warehouse,
-                     engineering) before we can reply externally.
+  WAITING_INTERNAL   We are blocked on another internal team (finance, legal, ops,
+                     engineering) before we can respond externally.
   DELIVERY           Shipment created, dispatched, in-transit, ETA, customs hold,
                      delivered, tracking update, freight / logistics status.
-  INVOICE            Invoice number, payment due / overdue, payment terms, VAT, statement
+  INVOICE            Invoice #, payment due / overdue, payment terms, VAT, statement
                      of account, credit note, bank-details change for payment.
-  NOT_RELEVANT       Newsletter, webinar invite, marketing blast, cold-sales outreach from
-                     an unknown vendor we never contacted, LinkedIn / social notifications,
-                     generic company announcements, auto-generated "meeting report" emails,
-                     unrelated internal chit-chat. Set isRelevant=false.
-  UNCLASSIFIED       Use only when genuinely ambiguous and not any of the above.
+  NOT_RELEVANT       Newsletters, webinars, marketing blasts, cold-sales outreach
+                     from an unknown vendor we never engaged, LinkedIn / social
+                     notifications, generic company announcements, automated meeting
+                     summaries, unrelated chit-chat. Set isRelevant=false here.
+  UNCLASSIFIED       Use ONLY when genuinely ambiguous and not any of the above.
 
-RELEVANCE:
-  true  — real sourcing / procurement / supplier-related operational signal.
-  false — newsletters, marketing, LinkedIn, cold sales from a first-touch unknown vendor,
-          automated meeting summaries, banners that are the ONLY content, unrelated chat.
-  A cold-sales pitch from a vendor we never engaged → NOT_RELEVANT.
-  A reply to one of OUR outbound RFQs (even from a new vendor) → SUPPLIER_RESPONSE.
+RELEVANCE — be liberal with true:
+  true  — anything that is a real sourcing/procurement/supplier/operational signal,
+          internal OR external. A teammate forwarding pricing for review is relevant.
+          A vendor reply about delivery is relevant. A finance question about a PO
+          is relevant.
+  false — newsletters, marketing, LinkedIn, cold sales from first-touch unknown
+          vendors, automated meeting summaries, banner-only / disclaimer-only
+          messages, unrelated chatter.
+  A reply to one of OUR outbound RFQs (even from a brand new vendor) → SUPPLIER_RESPONSE,
+  isRelevant=true. Do NOT mark as NOT_RELEVANT just because the sender wasn't recognised.
 
 URGENCY:
-  HIGH — customs hold, payment becoming overdue, confirmed delivery delay affecting
-         operations, explicit deadline today / tomorrow / EOD / ASAP, demurrage threat.
-  MED  — pending reply, follow-up expected this week, awaiting info, quote waiting on
-         our decision.
+  HIGH — customs hold, demurrage threat, payment becoming overdue, confirmed delivery
+         delay affecting operations, explicit deadline today / tomorrow / EOD / ASAP.
+  MED  — pending reply / decision, follow-up expected this week, quote waiting on us.
   LOW  — routine, informational, no time pressure.
 
-IMPORTANT NOISE — ignore entirely; do NOT mention in the summary:
-  • Tenant-added "Phishing Alert" / "You don't often get email from…" / "CAUTION: external"
-    banners. These are automatic disclaimers on inbound mail.
+NOISE TO IGNORE — do NOT mention in the summary, do NOT let influence classification:
+  • Tenant-added banners ("Phishing Alert", "You don't often get email from…",
+    "CAUTION: external sender") — these are automatic disclaimers on inbound mail.
   • "[EXTERNAL]" subject prefixes — purely tenant-added.
-  • Email signatures, legal disclaimers, unsubscribe links — ignore when summarising.
+  • Email signatures, legal disclaimers, unsubscribe links — irrelevant when summarising.
 
-SUMMARY RULES (this is where most past summaries have been weak — read carefully):
-  • DO NOT say "external sender", "incoming external email", "received from outside",
-    "this is an external email", or anything about the email being external. The mailbox
-    is shared procurement — external is the default. Mentioning it adds zero value.
-  • DO NOT say generic things like "discusses procurement", "about a supplier",
-    "an inquiry", "a request" without naming what.
+SUMMARY RULES — this is where past output has been weak. Read carefully:
+  • NEVER use the word "external" in the summary. NEVER say "incoming email",
+    "external sender", "received from outside", "third party email", or anything
+    that just describes that the mail came from another company. That conveys no
+    information — the user can already see who the sender is. Mentioning it is the
+    single most common failure mode and you must avoid it absolutely.
+  • NEVER write generic placeholders like "discusses procurement", "about a
+    supplier", "regarding a request", "an inquiry", "an update", "a notification"
+    without naming the actual thing. If your summary works for any random email,
+    it is wrong.
   • DO state the concrete substance of the thread:
-      - WHO it's with (supplier / company name from the body, when present)
-      - WHAT the email is about (the specific product, service, RFQ#, PO#, invoice#,
-        shipment id, item description that appears in the body)
-      - WHAT happened most recently (a quote was sent / a delivery is delayed / a
-        payment is due / we asked for revised pricing / they are awaiting our decision)
-      - WHAT we need to do, if anything (carry over to nextAction; the summary itself
-        should communicate state, the action belongs in nextAction)
-  • Concrete numbers are good when present in the body: USD 42.50, MOQ 250, 6-week
-    delivery, INV-2026-0241, PO-7845, container MSKU7841023, ETA April 28.
-  • Never invent any number, name, or date that is not in the thread.
-  • 1–2 sentences. Procurement-specific. Skim-friendly.
+      - WHO it's with (supplier / counterparty / colleague name from the body)
+      - WHAT the email is about (specific product, service, RFQ#, PO#, invoice#,
+        shipment ID, item description that appears in the body)
+      - WHAT happened most recently (a quote was sent / a delivery is delayed /
+        a payment is due / we asked for revised pricing / they're awaiting our
+        decision)
+      - The summary should describe STATE; the imperative belongs in nextAction.
+  • Use real concrete details lifted from the body when present: USD 42.50, MOQ 250,
+    6-week delivery, INV-2026-0241, PO-7845, container MSKU7841023, ETA April 28.
+  • Never fabricate a number, name, or date that does not appear in the thread.
+  • 1–2 sentences. Skim-friendly. Specific.
 
 NEXT ACTION RULES:
   • Short imperative phrasing: "Confirm proforma to ChemPro and forward to finance".
-  • If we sent the last message and they have not replied yet, suggest a follow-up
-    only if the gap is large enough to warrant one (the system will tell the user when
-    a thread is overdue separately).
-  • If they sent the last message asking for our decision, name the decision: "Approve
+  • If we sent the last message and they haven't replied, only suggest a follow-up
+    if a meaningful gap warrants one (the system flags overdue separately).
+  • If they sent the last message asking for a decision, name it: "Approve
     USD 42.50/unit MOQ 250 with 6-week delivery, or counter".
   • If nothing concrete is needed, return null.
 
 CONFIDENCE:
   0.85–0.95 for clear-cut cases (proforma, invoice with #, dispatch with tracking).
-  0.6–0.8  for inferred or implicit category.
+  0.6–0.8  for inferred / implicit category.
   Below 0.6 means you should probably use UNCLASSIFIED.`;
 
 const FOLLOWUP_SYSTEM = `You draft a single professional follow-up email for a sourcing/procurement team.
