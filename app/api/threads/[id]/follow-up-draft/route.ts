@@ -3,7 +3,7 @@ import { z } from "zod";
 import { activity, messages, threads } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { getClassifier } from "@/lib/ai";
-import { getMailboxAdapter } from "@/lib/mailbox";
+import { resolveThreadMailbox } from "@/lib/active-mailbox";
 import type { RawMessage } from "@/lib/types";
 
 /**
@@ -46,6 +46,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const thread = await threads.findById(params.id);
   if (!thread) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
+  // Cross-mailbox guard: only the user whose mailbox owns this thread can
+  // draft follow-ups on it. The thread's mailbox is the "me" address.
+  const mailbox = await resolveThreadMailbox(user, thread);
+  if (!mailbox) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+
   const msgs = await messages.listByThread(thread.id);
   const rawMsgs: RawMessage[] = msgs.map((m) => ({
     externalThreadId: thread.externalThreadId,
@@ -59,9 +64,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     sentAt: m.sentAt.toISOString(),
   }));
 
-  const ownerAddress = getMailboxAdapter().ownerAddress();
   const classifier = getClassifier();
-  const draft = await classifier.draftFollowUp(rawMsgs, ownerAddress, thread.supplier, revision);
+  const draft = await classifier.draftFollowUp(rawMsgs, mailbox.address, thread.supplier, revision);
 
   await activity.create({
     threadId: thread.id,

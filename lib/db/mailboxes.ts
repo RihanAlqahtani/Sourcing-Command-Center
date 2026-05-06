@@ -58,6 +58,31 @@ export async function listActiveByAddress(address: string): Promise<Mailbox[]> {
   return unwrap<Row[]>(res, "mailboxes.listActiveByAddress").map(toDomain);
 }
 
+export async function findByAddress(address: string): Promise<Mailbox | null> {
+  const res = await supabase
+    .from("mailboxes")
+    .select("*")
+    .eq("address", address.toLowerCase().trim())
+    .maybeSingle();
+  const row = unwrapMaybe<Row>(res, "mailboxes.findByAddress");
+  return row ? toDomain(row) : null;
+}
+
+export async function listActiveByUser(userId: string): Promise<Mailbox[]> {
+  const res = await supabase
+    .from("mailboxes")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("active", true)
+    .order("created_at", { ascending: true });
+  return unwrap<Row[]>(res, "mailboxes.listActiveByUser").map(toDomain);
+}
+
+export async function linkUser(id: string, userId: string): Promise<void> {
+  const res = await supabase.from("mailboxes").update({ user_id: userId }).eq("id", id);
+  if (res.error) throw new Error(`[supabase] mailboxes.linkUser: ${res.error.message}`);
+}
+
 export async function listAllWithUsers(): Promise<MailboxWithUser[]> {
   const res = await supabase
     .from("mailboxes")

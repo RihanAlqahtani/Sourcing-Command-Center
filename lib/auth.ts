@@ -1,6 +1,6 @@
 import type { NextAuthOptions } from "next-auth";
 import AzureADProvider from "next-auth/providers/azure-ad";
-import { users } from "@/lib/db";
+import { mailboxes, users } from "@/lib/db";
 
 /**
  * Authentication for Sourcing Command Center.
@@ -67,6 +67,30 @@ export const authOptions: NextAuthOptions = {
       } else if (oid && dbUser.azureOid !== oid) {
         await users.linkAzureOid(dbUser.id, oid);
         dbUser = { ...dbUser, azureOid: oid };
+      }
+
+      // Ensure a mailbox row exists for this user's sign-in address.
+      // The mailbox the system reads from FOLLOWS the signed-in account, so
+      // every Microsoft sign-in must have a row to scope threads / sync to.
+      // If a legacy ownerless mailbox row already exists at the same address
+      // (the pre-multi-mailbox shared procurement row), link it instead of
+      // duplicating — that preserves all of its existing threads / messages.
+      try {
+        const existing = await mailboxes.findByAddress(email);
+        if (!existing) {
+          await mailboxes.create({
+            userId: dbUser.id,
+            address: email,
+            provider: process.env.MAILBOX_PROVIDER || "microsoft",
+            active: true,
+          });
+        } else if (existing.userId == null) {
+          await mailboxes.linkUser(existing.id, dbUser.id);
+        }
+      } catch (e) {
+        // Don't block sign-in on mailbox provisioning — the next manual
+        // sync will surface the error in a user-visible way.
+        console.warn(`[auth] mailbox provisioning for ${email} failed: ${(e as Error).message}`);
       }
 
       (user as any).id = dbUser.id;

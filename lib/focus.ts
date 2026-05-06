@@ -21,24 +21,28 @@ const OVERDUE_HOURS = () => Number(process.env.OVERDUE_AFTER_HOURS || 48);
  * Per-user counts used to decorate the focused-view chip bar. One cheap count
  * query per chip, all fired in parallel. Kept here so every page that renders
  * the chip bar gets consistent numbers without duplicating SQL.
+ *
+ * Thread-based counts are scoped to `mailboxIds` — the active mailboxes for
+ * the signed-in user — so users only see counts from their own mailbox(es).
  */
-export async function getFocusCounts(userId: string): Promise<ChipCount[]> {
+export async function getFocusCounts(userId: string, mailboxIds: string[]): Promise<ChipCount[]> {
   const now = new Date();
   const since24h = new Date(now.getTime() - 24 * 3600 * 1000);
   const overdueCutoff = new Date(now.getTime() - OVERDUE_HOURS() * 3600 * 1000);
 
   const [assignedToMe, flagged, awaiting, overdue, replied, fresh, myReminders] = await Promise.all([
-    threads.count({ ownerId: userId, statusNotIn: ["RESOLVED", "IGNORED"] }),
-    threads.count({ flagged: true, statusNotIn: ["RESOLVED", "IGNORED"] }),
-    threads.count({ status: "AWAITING_REPLY", isRelevant: true }),
+    threads.count({ mailboxIds, ownerId: userId, statusNotIn: ["RESOLVED", "IGNORED"] }),
+    threads.count({ mailboxIds, flagged: true, statusNotIn: ["RESOLVED", "IGNORED"] }),
+    threads.count({ mailboxIds, status: "AWAITING_REPLY", isRelevant: true }),
     threads.count({
+      mailboxIds,
       isRelevant: true,
       status: ["AWAITING_REPLY", "FOLLOW_UP_NEEDED"],
       lastMessageAtBefore: overdueCutoff,
       lastMessageFromMe: true,
     }),
-    threads.count({ status: "REPLIED" }),
-    threads.count({ isRelevant: true, createdAfter: since24h }),
+    threads.count({ mailboxIds, status: "REPLIED" }),
+    threads.count({ mailboxIds, isRelevant: true, createdAfter: since24h }),
     reminders.count({ userId, status: ["PENDING", "OVERDUE"] }),
   ]);
 

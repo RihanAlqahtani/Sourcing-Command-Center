@@ -1,7 +1,8 @@
 import "dotenv/config";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { runSync } from "../lib/sync";
+import { runSyncForUser } from "../lib/sync";
+import { mailboxes } from "../lib/db";
 import { runSweep } from "../lib/sweep";
 import { getDashboardStats, getAttention, withReminderCounts } from "../lib/stats";
 import { getClassifier } from "../lib/ai";
@@ -49,7 +50,7 @@ async function main() {
   assert(mailboxCount >= 1, `at least one shared mailbox exists (${mailboxCount})`);
 
   console.log("\n[2] Initial sync");
-  const report = await runSync();
+  const report = await runSyncForUser(lina!);
   assert(report.messagesIngested > 0, `ingested ${report.messagesIngested} messages`);
   assert(report.threadsCreated > 0, `created ${report.threadsCreated} threads`);
 
@@ -132,12 +133,14 @@ async function main() {
   assert(omarN === 0, "Omar did NOT get Lina's reminder notification");
 
   console.log("\n[9] Dashboard stats + attention feed");
-  const omarStats = await getDashboardStats(omar!.id);
+  const omarMailboxIds = (await mailboxes.listActiveByUser(omar!.id)).map((m) => m.id);
+  const linaMailboxIds = (await mailboxes.listActiveByUser(lina!.id)).map((m) => m.id);
+  const omarStats = await getDashboardStats(omar!.id, omarMailboxIds);
   assert(omarStats.totalRelevant > 0, `Omar sees ${omarStats.totalRelevant} relevant emails`);
   assert(omarStats.myPendingReminders === 1, `Omar has ${omarStats.myPendingReminders} pending reminder`);
-  const linaStats = await getDashboardStats(lina!.id);
+  const linaStats = await getDashboardStats(lina!.id, linaMailboxIds);
   assert(linaStats.myPendingReminders >= 1, `Lina has ≥1 pending reminder`);
-  const attention = await getAttention(omar!.id, 25);
+  const attention = await getAttention(omar!.id, omarMailboxIds, 25);
   assert(attention.length > 0, `Attention feed has ${attention.length} items for Omar`);
 
   console.log("\n[10] Relative reminder (+5 days) tied to the correct thread");
@@ -259,7 +262,7 @@ async function main() {
   await fs.writeFile(fixturesPath, JSON.stringify(augmented, null, 2));
   const replyBefore = await notifications.count({ type: "REPLY_RECEIVED" });
   try {
-    const r2 = await runSync();
+    const r2 = await runSyncForUser(lina!);
     assert(r2.repliesDetected >= 1, `reply detected (${r2.repliesDetected})`);
     const afterT = await threads.findByExternalId(mailboxId, "t-006");
     assert(afterT?.status === "REPLIED", `thread status REPLIED (got ${afterT?.status})`);

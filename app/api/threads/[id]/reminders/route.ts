@@ -3,6 +3,7 @@ import { z } from "zod";
 import { activity, reminders, threads } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { buildReminderConfirmationEmail, sendEmail } from "@/lib/email";
+import { resolveThreadMailbox } from "@/lib/active-mailbox";
 
 const exactSchema = z.object({
   remindAt: z.string().datetime(),
@@ -63,6 +64,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   const thread = await threads.findById(params.id);
   if (!thread) return NextResponse.json({ error: "thread_not_found" }, { status: 404 });
+  if (!(await resolveThreadMailbox(user, thread)))
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
   const reminder = await reminders.create({
     threadId: thread.id,

@@ -84,10 +84,16 @@ export default async function MailboxPage({
       : undefined;
   const relevance = searchParams.relevance;
 
-  const [mailbox, chipCounts, totalCount] = await Promise.all([
-    mailboxes.findFirst(),
-    getFocusCounts(user.id),
-    threads.count({}),
+  // Active-mailbox scoping: every thread query is restricted to the
+  // signed-in user's mailbox(es). One user's mailbox is never visible to
+  // another user.
+  const userMailboxes = await mailboxes.listActiveByUser(user.id);
+  const mailboxIds = userMailboxes.map((m) => m.id);
+  const primaryMailbox = userMailboxes[0] ?? null;
+
+  const [chipCounts, totalCount] = await Promise.all([
+    getFocusCounts(user.id, mailboxIds),
+    threads.count({ mailboxIds }),
   ]);
 
   const countFor = (k: FilterKey): number => {
@@ -121,12 +127,12 @@ export default async function MailboxPage({
     <div>
       <div className="mb-5">
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--foreground)]">
-          Shared Procurement Mailbox
+          Mailbox
         </h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-          {mailbox
-            ? `${mailbox.address} · visible to everyone on the team · ${mailbox.lastSyncedAt ? `last synced ${relativeTime(mailbox.lastSyncedAt)}` : "not synced yet"}`
-            : "No mailbox connected"}
+          {primaryMailbox
+            ? `${primaryMailbox.address} · ${primaryMailbox.lastSyncedAt ? `last synced ${relativeTime(primaryMailbox.lastSyncedAt)}` : "not synced yet"}`
+            : "No mailbox linked to your account yet — try syncing once."}
         </p>
       </div>
 
@@ -189,13 +195,14 @@ export default async function MailboxPage({
 
       {/* Content area switches based on filter */}
       {filter === "needs-attention" ? (
-        <NeedsAttentionSection userId={user.id} />
+        <NeedsAttentionSection userId={user.id} mailboxIds={mailboxIds} />
       ) : filter === "my-reminders" ? (
         <MyRemindersSection userId={user.id} />
       ) : (
         <ThreadListSection
           filter={filter}
           userId={user.id}
+          mailboxIds={mailboxIds}
           categoryFilter={categoryFilter}
           relevance={relevance}
         />
@@ -241,8 +248,14 @@ function ActiveFilterBar({
   );
 }
 
-async function NeedsAttentionSection({ userId }: { userId: string }) {
-  const items = await getAttention(userId, 50);
+async function NeedsAttentionSection({
+  userId,
+  mailboxIds,
+}: {
+  userId: string;
+  mailboxIds: string[];
+}) {
+  const items = await getAttention(userId, mailboxIds, 50);
   return <AttentionList items={items} />;
 }
 
@@ -318,11 +331,13 @@ async function MyRemindersSection({ userId }: { userId: string }) {
 async function ThreadListSection({
   filter,
   userId,
+  mailboxIds,
   categoryFilter,
   relevance,
 }: {
   filter: Exclude<FilterKey, "needs-attention" | "my-reminders">;
   userId: string;
+  mailboxIds: string[];
   categoryFilter?: string;
   relevance?: string;
 }) {
@@ -332,7 +347,7 @@ async function ThreadListSection({
     now.getTime() - Number(process.env.OVERDUE_AFTER_HOURS || 48) * 3600 * 1000,
   );
 
-  const base: Parameters<typeof threads.list>[0] = {};
+  const base: Parameters<typeof threads.list>[0] = { mailboxIds };
   if (categoryFilter) base.category = categoryFilter;
   if (relevance === "relevant") base.isRelevant = true;
   else if (relevance === "irrelevant") base.isRelevant = false;

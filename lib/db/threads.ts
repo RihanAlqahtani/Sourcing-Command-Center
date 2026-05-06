@@ -237,6 +237,8 @@ export interface ThreadFilter {
   updatedAfter?: Date;
   lastMessageAtBefore?: Date;
   lastMessageFromMe?: boolean;
+  /** Restrict results to threads in these mailboxes (active-mailbox scoping). */
+  mailboxIds?: string[];
 }
 
 function applyFilter(query: any, f: ThreadFilter): any {
@@ -255,6 +257,14 @@ function applyFilter(query: any, f: ThreadFilter): any {
   if (f.updatedAfter) q = q.gte("updated_at", f.updatedAfter.toISOString());
   if (f.lastMessageAtBefore) q = q.lte("last_message_at", f.lastMessageAtBefore.toISOString());
   if (f.lastMessageFromMe !== undefined) q = q.eq("last_message_from_me", f.lastMessageFromMe);
+  if (f.mailboxIds) {
+    if (f.mailboxIds.length === 0) {
+      // Empty allow-list ⇒ guarantee zero results, never an unfiltered scan.
+      q = q.eq("mailbox_id", "00000000-0000-0000-0000-000000000000");
+    } else {
+      q = q.in("mailbox_id", f.mailboxIds);
+    }
+  }
   return q;
 }
 

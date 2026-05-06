@@ -4,16 +4,17 @@ import type { RawMessage } from "@/lib/types";
 /**
  * Microsoft Graph mailbox adapter — app-only (client credentials) flow.
  *
- * Reads messages from a single shared mailbox (MICROSOFT_MAILBOX_ADDRESS)
- * using the Azure AD tenant's app registration:
+ * Reads messages from a target mailbox passed in per call (the signed-in
+ * user's address) using the Azure AD tenant's app registration:
  *   AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET
  *
  * Required Azure setup (one-time):
  *   1. Azure Portal → App registrations → your app → API permissions →
  *      Add Microsoft Graph → Application permissions → Mail.Read
  *   2. Click "Grant admin consent for {tenant}"
- *   3. (Recommended) Configure an Application Access Policy to scope this
- *      app registration to only the procurement mailbox:
+ *   3. If you've configured an Application Access Policy, the policy MUST
+ *      include every mailbox that signs in (or be removed) — otherwise
+ *      Graph returns 403 for any address outside the allow-list:
  *        https://learn.microsoft.com/en-us/graph/auth-limit-mailbox-access
  *
  * Read-only by design: no send/reply/move/delete Graph calls are made.
@@ -264,8 +265,12 @@ export class MicrosoftMailboxAdapter implements MailboxAdapter {
   }
 }
 
-/** Construct an adapter using env vars, throwing a clear error if anything is missing. */
-export function createMicrosoftAdapter(): MicrosoftMailboxAdapter {
+/**
+ * Construct an adapter targeting a specific mailbox address. Falls back to
+ * MICROSOFT_MAILBOX_ADDRESS / MAILBOX_OWNER_ADDRESS only when no address is
+ * passed (e.g. the legacy code path that still expects a singleton).
+ */
+export function createMicrosoftAdapter(targetAddress?: string): MicrosoftMailboxAdapter {
   const tenantId = requireEnv("AZURE_TENANT_ID");
   const clientId = requireEnv("AZURE_CLIENT_ID");
   const clientSecret = requireEnv("AZURE_CLIENT_SECRET");
@@ -273,12 +278,13 @@ export function createMicrosoftAdapter(): MicrosoftMailboxAdapter {
     process.env.MICROSOFT_GRAPH_SCOPES?.trim() || "https://graph.microsoft.com/.default";
 
   const mailboxAddress =
+    targetAddress?.trim() ||
     process.env.MICROSOFT_MAILBOX_ADDRESS?.trim() ||
     process.env.MAILBOX_OWNER_ADDRESS?.trim() ||
     "";
   if (!mailboxAddress) {
     throw new Error(
-      "Microsoft mailbox is not configured: set MICROSOFT_MAILBOX_ADDRESS (or MAILBOX_OWNER_ADDRESS) to the shared mailbox address (e.g. procurement@3lines.com.sa).",
+      "Microsoft mailbox is not configured: pass a target mailbox address (the signed-in user's email) or set MICROSOFT_MAILBOX_ADDRESS as a fallback.",
     );
   }
 

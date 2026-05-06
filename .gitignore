@@ -3,6 +3,7 @@ node_modules
 .next
 out
 dist
+tsconfig.tsbuildinfo
 
 # --- Secrets / local config ---
 # .env contains real Azure / Supabase / LLM credentials — never commit it.

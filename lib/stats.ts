@@ -16,7 +16,10 @@ export interface DashboardStats {
   recentlyUpdated24h: number;
 }
 
-export async function getDashboardStats(userId: string): Promise<DashboardStats> {
+export async function getDashboardStats(
+  userId: string,
+  mailboxIds: string[],
+): Promise<DashboardStats> {
   const now = new Date();
   const since24h = new Date(now.getTime() - 24 * 3600 * 1000);
   const overdueCutoff = new Date(now.getTime() - OVERDUE_HOURS() * 3600 * 1000);
@@ -35,22 +38,23 @@ export async function getDashboardStats(userId: string): Promise<DashboardStats>
     myPendingReminders,
     recentlyUpdated24h,
   ] = await Promise.all([
-    threads.count({ isRelevant: true }),
-    threads.count({ isRelevant: true, createdAfter: since24h }),
-    threads.count({ isRelevant: true, status: "AWAITING_REPLY" }),
-    threads.count({ status: "REPLIED" }),
+    threads.count({ mailboxIds, isRelevant: true }),
+    threads.count({ mailboxIds, isRelevant: true, createdAfter: since24h }),
+    threads.count({ mailboxIds, isRelevant: true, status: "AWAITING_REPLY" }),
+    threads.count({ mailboxIds, status: "REPLIED" }),
     threads.count({
+      mailboxIds,
       isRelevant: true,
       status: ["AWAITING_REPLY", "FOLLOW_UP_NEEDED"],
       lastMessageAtBefore: overdueCutoff,
       lastMessageFromMe: true,
     }),
-    threads.count({ flagged: true, statusNotIn: ["RESOLVED", "IGNORED"] }),
+    threads.count({ mailboxIds, flagged: true, statusNotIn: ["RESOLVED", "IGNORED"] }),
     reminders.count({ userId, status: ["PENDING", "OVERDUE"], remindAtBefore: soon }),
     reminders.countOverdueOrDue(userId, now),
-    threads.count({ ownerId: userId, statusNotIn: ["RESOLVED", "IGNORED"] }),
+    threads.count({ mailboxIds, ownerId: userId, statusNotIn: ["RESOLVED", "IGNORED"] }),
     reminders.count({ userId, status: ["PENDING", "OVERDUE"] }),
-    threads.count({ isRelevant: true, updatedAfter: since24h }),
+    threads.count({ mailboxIds, isRelevant: true, updatedAfter: since24h }),
   ]);
 
   return {
@@ -94,7 +98,11 @@ export interface AttentionItem {
   mine: boolean;
 }
 
-export async function getAttention(userId: string, max = 20): Promise<AttentionItem[]> {
+export async function getAttention(
+  userId: string,
+  mailboxIds: string[],
+  max = 20,
+): Promise<AttentionItem[]> {
   const now = new Date();
   const overdueCutoff = new Date(now.getTime() - OVERDUE_HOURS() * 3600 * 1000);
   const dueWithin24h = new Date(now.getTime() + 24 * 3600 * 1000);
@@ -102,6 +110,7 @@ export async function getAttention(userId: string, max = 20): Promise<AttentionI
   const [overdueThreads, myReminders, awaitingAssigned, unassignedAwaiting] = await Promise.all([
     threads.list(
       {
+        mailboxIds,
         isRelevant: true,
         status: ["AWAITING_REPLY", "FOLLOW_UP_NEEDED"],
         lastMessageAtBefore: overdueCutoff,
@@ -120,11 +129,11 @@ export async function getAttention(userId: string, max = 20): Promise<AttentionI
       { limit: 12 },
     ),
     threads.list(
-      { ownerId: userId, status: "AWAITING_REPLY", isRelevant: true },
+      { mailboxIds, ownerId: userId, status: "AWAITING_REPLY", isRelevant: true },
       { orderBy: "lastMessageAt", direction: "asc", limit: 8 },
     ),
     threads.list(
-      { ownerId: null, status: "AWAITING_REPLY", isRelevant: true },
+      { mailboxIds, ownerId: null, status: "AWAITING_REPLY", isRelevant: true },
       { orderBy: "lastMessageAt", direction: "asc", limit: 6 },
     ),
   ]);

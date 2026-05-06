@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { activity, messages, reminders, threads, users } from "@/lib/db";
+import { activity, mailboxes, messages, reminders, threads, users } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { ThreadActions } from "@/components/ThreadActions";
 import { ReminderForm } from "@/components/ReminderForm";
@@ -42,9 +42,14 @@ async function listThreadReminders(threadId: string): Promise<ThreadReminderRow[
 }
 
 export default async function ThreadPage({ params }: { params: { id: string } }) {
-  await requireUser();
+  const user = await requireUser();
   const thread = await threads.findById(params.id);
   if (!thread) notFound();
+
+  // Cross-mailbox guard: only render threads that belong to one of the
+  // signed-in user's active mailboxes.
+  const userMailboxes = await mailboxes.listActiveByUser(user.id);
+  if (!userMailboxes.some((m) => m.id === thread.mailboxId)) notFound();
 
   const [threadMessages, threadReminders, threadActivity, allUsers] = await Promise.all([
     messages.listByThread(thread.id),

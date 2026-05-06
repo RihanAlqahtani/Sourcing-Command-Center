@@ -1,4 +1,4 @@
-import { notifications, reminders, threads, users } from "@/lib/db";
+import { mailboxes, notifications, reminders, threads, users } from "@/lib/db";
 import { buildReminderDueEmail, sendEmail } from "@/lib/email";
 
 export interface SweepReport {
@@ -74,29 +74,34 @@ export async function runSweep(): Promise<SweepReport> {
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
 
-  const teamUserIds = await users.listIds();
+  // Resolve mailbox owner for each thread once, by preloading every mailbox.
+  const allMailboxes = await mailboxes.listAllWithUsers();
+  const mailboxOwnerById = new Map<string, string | null>(
+    allMailboxes.map((m) => [m.id, m.userId ?? null]),
+  );
 
   for (const thread of stuck) {
-    const recipients = thread.ownerId ? [thread.ownerId] : teamUserIds;
-    let firedForThisThread = false;
-    for (const userId of recipients) {
-      const existing = await notifications.findTodayByThreadType({
-        type: "OVERDUE",
-        threadId: thread.id,
-        userId,
-        dayStart: startOfDay,
-      });
-      if (existing) continue;
-      await notifications.create({
-        userId,
-        threadId: thread.id,
-        type: "OVERDUE",
-        message: `Overdue: no reply from supplier on "${thread.subject}" for ${overdueHours}h+`,
-      });
-      report.notificationsCreated++;
-      firedForThisThread = true;
-    }
-    if (firedForThisThread) report.threadsOverdue++;
+    // Notify the thread's assigned owner first; otherwise the mailbox owner.
+    // If the mailbox is somehow ownerless (legacy row, no user linked yet),
+    // skip — the thread will resurface in attention once a user signs in.
+    const recipientId = thread.ownerId ?? mailboxOwnerById.get(thread.mailboxId) ?? null;
+    if (!recipientId) continue;
+
+    const existing = await notifications.findTodayByThreadType({
+      type: "OVERDUE",
+      threadId: thread.id,
+      userId: recipientId,
+      dayStart: startOfDay,
+    });
+    if (existing) continue;
+    await notifications.create({
+      userId: recipientId,
+      threadId: thread.id,
+      type: "OVERDUE",
+      message: `Overdue: no reply on "${thread.subject}" for ${overdueHours}h+`,
+    });
+    report.notificationsCreated++;
+    report.threadsOverdue++;
   }
 
   return report;

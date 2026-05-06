@@ -5,9 +5,9 @@ import {
   messages,
   notifications,
   threads,
-  users,
 } from "@/lib/db";
-import { getMailboxAdapter } from "./mailbox";
+import type { Mailbox, User } from "@/lib/db";
+import { getMailboxAdapterFor } from "./mailbox";
 import { getClassifier } from "./ai";
 import type { RawMessage } from "./types";
 
@@ -22,23 +22,25 @@ export interface SyncReport {
 }
 
 /**
- * Pulls every message from the configured mailbox adapter, groups into threads,
- * classifies each thread, auto-sets AWAITING_REPLY when our side sent the last
- * message on a relevant thread, detects new supplier replies, and emits
- * notifications.
+ * Pulls every message from the signed-in user's mailbox(es), groups into
+ * threads, classifies each thread, auto-sets AWAITING_REPLY when the user
+ * sent the last message on a relevant thread, detects new replies, and
+ * emits notifications.
  *
- * Shared-mailbox semantics:
- *   - The mailbox belongs to an account but is *visible* to every active user.
- *   - NEW_RELEVANT and unowned REPLY_RECEIVED / OVERDUE broadcast to every user
- *     so the whole team sees new shared mail land.
- *   - Once a thread has an ownerId, notifications narrow to that owner.
+ * Mailbox-context semantics (post-refactor):
+ *   - The active mailbox follows the signed-in user. Each user has one (or
+ *     more) mailbox rows linked to their email address.
+ *   - NEW_RELEVANT / unowned REPLY_RECEIVED notifications go to the mailbox
+ *     OWNER (the user the mailbox is linked to), not the entire team. The
+ *     same code therefore works for personal mailboxes (notifies the user)
+ *     and for a shared mailbox (notifies whoever signed in with that
+ *     account).
+ *   - Once a thread has an ownerId, REPLY_RECEIVED narrows to that owner.
  *
  * Safe to re-run: externalMessageId / externalThreadId dedupe at the DB layer.
  */
-export async function runSync(): Promise<SyncReport> {
-  const adapter = getMailboxAdapter();
+export async function runSyncForUser(user: User): Promise<SyncReport> {
   const classifier = getClassifier();
-  const ownerAddress = adapter.ownerAddress();
 
   const report: SyncReport = {
     mailboxesProcessed: 0,
@@ -50,23 +52,27 @@ export async function runSync(): Promise<SyncReport> {
     notificationsCreated: 0,
   };
 
-  const activeMailboxes = await mailboxes.listActiveByAddress(ownerAddress);
+  const activeMailboxes = await mailboxes.listActiveByUser(user.id);
   if (!activeMailboxes.length) {
     console.warn(
-      `[sync] No mailbox registered for ${ownerAddress}. Run \`npm run db:seed\` to create the mailbox row.`,
+      `[sync] No active mailbox linked to ${user.email}. The mailbox should be auto-provisioned on sign-in; if you reset the database, sign in again.`,
     );
     return report;
   }
 
-  // Everyone with an account is a "team member" of the shared procurement mailbox.
-  const teamUserIds = await users.listIds();
-
-  const raw = await adapter.fetchAllMessages();
-  const byThread = new Map<string, RawMessage[]>();
-  for (const m of raw) {
-    const arr = byThread.get(m.externalThreadId) || [];
-    arr.push(m);
-    byThread.set(m.externalThreadId, arr);
+  // Per-mailbox raw fetch + thread grouping. Each mailbox uses an adapter
+  // pointed at its own address.
+  const perMailboxThreads = new Map<string, Map<string, RawMessage[]>>();
+  for (const mailbox of activeMailboxes) {
+    const adapter = getMailboxAdapterFor(mailbox.address);
+    const raw = await adapter.fetchAllMessages();
+    const byThread = new Map<string, RawMessage[]>();
+    for (const m of raw) {
+      const arr = byThread.get(m.externalThreadId) || [];
+      arr.push(m);
+      byThread.set(m.externalThreadId, arr);
+    }
+    perMailboxThreads.set(mailbox.id, byThread);
   }
 
   const MANUAL_STATUSES = new Set(["FLAGGED", "FOLLOW_UP_NEEDED", "WAITING_INTERNAL", "RESOLVED"]);
@@ -84,6 +90,7 @@ export async function runSync(): Promise<SyncReport> {
   for (const mailbox of activeMailboxes) {
     const list = await threads.listAllForMailbox(mailbox.id);
     const existingThreadsByExt = new Map(list.map((t) => [t.externalThreadId, t]));
+    const byThread = perMailboxThreads.get(mailbox.id) || new Map<string, RawMessage[]>();
     const candidateThreadIds = list
       .filter((t) => byThread.has(t.externalThreadId))
       .map((t) => t.id);
@@ -94,10 +101,11 @@ export async function runSync(): Promise<SyncReport> {
   // Classify + persist one thread. Kept as a closure so the concurrency pool
   // can schedule many of these in parallel without duplicating state.
   async function processThread(
-    mailbox: (typeof activeMailboxes)[number],
+    mailbox: Mailbox,
     externalThreadId: string,
     msgs: RawMessage[],
   ) {
+    const ownerAddress = mailbox.address;
     const sorted = [...msgs].sort((a, b) => +new Date(a.sentAt) - +new Date(b.sentAt));
     const latest = sorted[sorted.length - 1];
 
@@ -226,6 +234,12 @@ export async function runSync(): Promise<SyncReport> {
       !latestFromMe &&
       classification.isRelevant;
 
+    // Notifications follow the mailbox owner. If the mailbox somehow has
+    // no linked user (legacy ownerless row that hasn't been claimed yet),
+    // fall back to the user who triggered this sync — they're the one
+    // looking at the inbox right now.
+    const mailboxOwnerId = mailbox.userId ?? user.id;
+
     if (replyDetected) {
       report.repliesDetected++;
       await threads.update(thread.id, { status: "REPLIED" });
@@ -234,28 +248,28 @@ export async function runSync(): Promise<SyncReport> {
         action: "REPLY_DETECTED",
         meta: { from: latest.sender },
       });
-      const recipients = thread.ownerId ? [thread.ownerId] : teamUserIds;
-      await notifications.createMany(
-        recipients.map((userId) => ({
-          userId,
+      const recipientId = thread.ownerId ?? mailboxOwnerId;
+      await notifications.createMany([
+        {
+          userId: recipientId,
           threadId: thread.id,
           type: "REPLY_RECEIVED",
           message: `Reply from ${latest.sender} on "${thread.subject}"`,
-        })),
-      );
-      report.notificationsCreated += recipients.length;
+        },
+      ]);
+      report.notificationsCreated += 1;
     }
 
     if (!existingThread && classification.isRelevant) {
-      await notifications.createMany(
-        teamUserIds.map((userId) => ({
-          userId,
+      await notifications.createMany([
+        {
+          userId: mailboxOwnerId,
           threadId: thread.id,
           type: "NEW_RELEVANT",
           message: `New ${classification.category.toLowerCase().replace(/_/g, " ")}: "${thread.subject}"`,
-        })),
-      );
-      report.notificationsCreated += teamUserIds.length;
+        },
+      ]);
+      report.notificationsCreated += 1;
     }
   }
 
@@ -263,6 +277,7 @@ export async function runSync(): Promise<SyncReport> {
 
   for (const mailbox of activeMailboxes) {
     report.mailboxesProcessed++;
+    const byThread = perMailboxThreads.get(mailbox.id) || new Map<string, RawMessage[]>();
     // Process threads in parallel pools so the LLM round-trips overlap.
     // Each pool finishes before we start the next to keep back-pressure on the
     // LLM and Supabase (avoids flooding when mailbox has 100+ threads).
@@ -285,3 +300,4 @@ export async function runSync(): Promise<SyncReport> {
 
   return report;
 }
+

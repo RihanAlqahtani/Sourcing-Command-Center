@@ -1,6 +1,6 @@
 # Sourcing Command Center
 
-Internal tool that sits on top of the shared procurement mailbox (`procurement@3lines.com.sa`) and turns sourcing / procurement email into a trackable workspace — classification, flagging, ownership, reminders, reply detection, in-app notifications, reminder emails, and AI-drafted follow-ups.
+Internal tool that turns sourcing / procurement email into a trackable workspace — classification, flagging, ownership, reminders, reply detection, in-app notifications, reminder emails, and AI-drafted follow-ups. The system is **mailbox-context-aware**: it operates on whichever Microsoft 365 mailbox the signed-in user owns. A personal mailbox (`alice@3lines.com.sa`) and a shared role mailbox (`procurement@3lines.com.sa`) use the same code path — whoever signs in gets their own mailbox auto-provisioned, and threads are scoped per mailbox so users never see each other's content.
 
 **Not a procurement lifecycle system.** No RFQ-to-PO flow, no approval chains, no delivery sign-off, no invoice closure. Just focused email operations.
 
@@ -8,7 +8,7 @@ Internal tool that sits on top of the shared procurement mailbox (`procurement@3
 
 ## What it does
 
-- Reads the shared Microsoft 365 procurement mailbox via Microsoft Graph (app-only, read-only)
+- Reads the signed-in user's Microsoft 365 mailbox via Microsoft Graph (app-only `Mail.Read`, read-only) — works for personal and shared / role mailboxes alike
 - Classifies each thread using a local OpenAI-compatible LLM: category, urgency, relevance, summary, supplier, next-step
 - Filter chips on one mailbox-centred page: **All / Needs attention / Awaiting reply / Overdue / Replied / Flagged / Assigned to me / My reminders / New (24h)** plus category + relevance filters
 - Thread detail: full message history, AI summary, actions (flag, assign, status change, re-classify), reminder scheduler (exact date OR "after N days"), iterative follow-up-draft generator, activity log
